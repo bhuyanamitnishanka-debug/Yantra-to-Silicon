@@ -45,7 +45,16 @@ function mergeTriangles(groups: Triangle[][]): Triangle[] {
 function MeshViewport({ triangles, model }: { triangles: Triangle[]; model: ModelKey }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [rotation, setRotation] = useState({ x: -0.62, y: 0.62 });
+  const [viewportVersion, setViewportVersion] = useState(0);
   const dragRef = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => setViewportVersion((v) => v + 1));
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -76,9 +85,16 @@ function MeshViewport({ triangles, model }: { triangles: Triangle[]; model: Mode
     }
 
     if (!triangles.length) return;
-    const all = triangles.flat();
-    const min = [0, 1, 2].map((axis) => Math.min(...all.map((p) => p[axis])));
-    const max = [0, 1, 2].map((axis) => Math.max(...all.map((p) => p[axis])));
+    const min = [Infinity, Infinity, Infinity];
+    const max = [-Infinity, -Infinity, -Infinity];
+    for (const triangle of triangles) {
+      for (const point of triangle) {
+        for (let axis = 0; axis < 3; axis++) {
+          min[axis] = Math.min(min[axis], point[axis]);
+          max[axis] = Math.max(max[axis], point[axis]);
+        }
+      }
+    }
     const center = min.map((v, i) => (v + max[i]) / 2);
     const extent = Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2], 1);
     const scale = Math.min(w * 0.66, h * 0.66) / extent;
@@ -124,7 +140,7 @@ function MeshViewport({ triangles, model }: { triangles: Triangle[]; model: Mode
     context.fillStyle = 'rgba(148,163,184,0.8)';
     context.font = '10px ui-monospace, monospace';
     context.fillText('DRAG TO ROTATE  ·  ORTHOGRAPHIC MESH PREVIEW', 14, h - 14);
-  }, [triangles, rotation, model]);
+  }, [triangles, rotation, model, viewportVersion]);
 
   return (
     <canvas
