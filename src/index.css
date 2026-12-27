@@ -1,0 +1,167 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: #080d16;
+  --color-surface: #0e1624;
+  --color-surface-elevated: #141f32;
+  --color-line: #1e2d45;
+  --color-line-strong: #2b4061;
+  --color-ink: #f1f5f9;
+  --color-ink-muted: #94a3b8;
+  --color-ink-dim: #64748b;
+
+  --color-brass: #d4af37;
+  --color-brass-soft: #e6c866;
+  --color-copper: #d97742;
+  --color-cyan-vec: #22d3ee;
+  --color-cyan-deep: #0891b2;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    overflow-x: clip;
+  }
+
+  button:not(:disabled),
+  a[href],
+  select {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-cyan-vec);
+    outline-offset: 2px;
+  }
+}
+
+.blueprint-grid {
+  background-color: #080d16;
+  background-image:
+    linear-gradient(to right, rgba(34, 211, 238, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(34, 211, 238, 0.045) 1px, transparent 1px),
+    linear-gradient(to right, rgba(212, 175, 55, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(212, 175, 55, 0.03) 1px, transparent 1px);
+  background-size: 28px 28px, 28px 28px, 140px 140px, 140px 140px;
+}
+
+.blueprint-grid-fine {
+  background-color: #060a12;
+  background-image:
+    linear-gradient(to right, rgba(34, 211, 238, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(34, 211, 238, 0.06) 1px, transparent 1px),
+    linear-gradient(to right, rgba(34, 211, 238, 0.11) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(34, 211, 238, 0.11) 1px, transparent 1px);
+  background-size: 20px 20px, 20px 20px, 100px 100px, 100px 100px;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+/* Precision CAD range sliders */
+input[type="range"].cad-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 9999px;
+  background: #1e2d45;
+  outline: none;
+}
+
+input[type="range"].cad-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 9999px;
+  background: #d4af37;
+  border: 2px solid #080d16;
+  box-shadow: 0 0 0 1px #d4af37;
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input[type="range"].cad-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+input[type="range"].cad-slider::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 9999px;
+  background: #d4af37;
+  border: 2px solid #080d16;
+  box-shadow: 0 0 0 1px #d4af37;
+}
+
+input[type="range"].cad-slider-cyan::-webkit-slider-thumb {
+  background: #22d3ee;
+  box-shadow: 0 0 0 1px #22d3ee;
+}
+
+input[type="range"].cad-slider-cyan::-moz-range-thumb {
+  background: #22d3ee;
+  box-shadow: 0 0 0 1px #22d3ee;
+}
+
+/* Subtle horizontal scrollbar hiding for compact strips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Clean print stylesheet for Lost-Wax Foundry Job Sheet */
+@media print {
+  body,
+  html {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-surface {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+  }
+}

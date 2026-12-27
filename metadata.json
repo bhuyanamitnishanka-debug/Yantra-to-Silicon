@@ -1,0 +1,6 @@
+{
+  "name": "Yantra to Silicon",
+  "description": "Interactive computational history, parametric involute gear CAD, 20.5° N stereographic astrolabe studio, binary STL and CNC G-code exporter, and lost-wax foundry suite.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

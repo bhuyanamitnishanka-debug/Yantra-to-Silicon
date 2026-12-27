@@ -1,0 +1,31 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# Python bytecode and virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Temporary CI & local scratch test outputs (keeps yantra_cad_cam_exports/ tracked)
+ci_exports/
+test_exports/
+*.tmp
+*.bak
+
+# IDE & Editor settings
+.vscode/
+.idea/
+*.swp
+
+# OS clutter
+Thumbs.db
+desktop.ini
