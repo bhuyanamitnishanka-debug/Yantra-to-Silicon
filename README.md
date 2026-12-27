@@ -16,12 +16,13 @@
 
 | # | Module | Key Capabilities |
 | :-: | :--- | :--- |
-| **00** | **Cinematic Overview** | Looping evolution montage (palm-leaf binary grids → astrolabe → relays → silicon wafer), synchronized metric strip, and Blaise Pascal / Gottfried Wilhelm Leibniz pioneer showcase. |
-| **01** | **Historical Timeline & Simulators** | **Ancient Indian:** Pingala *Laghu–Guru* binary converter, *Meru Prastara* explorer, and Vedic *Urdhva-Tiryagbhyam* crosswise multiplication visualizer.<br>**Mechanical Era:** Soroban Abacus, Blaise Pascal's 1642 *Pascaline* (sautoir carry logic), Gottfried Wilhelm Leibniz's 1673 *Stepped Reckoner* (0–9 tooth engagement), and Thomas de Colmar's 1820 *Arithmometer*.<br>**Electromechanical Bridge:** Live Electromechanical Relay vs. Solid-State Relay (SSR) comparison.<br>**Digital Era:** 1967 Jack Kilby Texas Instruments handheld IC calculator with live BCD binary and 7-segment LED logic gates. |
-| **02** | **Involute Gear CAD** | Parametric designer for Module ($m$: 1–10 mm), Teeth ($Z$: 8–40), Face Thickness (4–20 mm), Pressure Angle ($14.5^\circ$ / $20^\circ$), and Leibniz drum length with real-time meshing animation, coordinate probe, `+2%` brass shrinkage allowance, 1:1 `.SVG`, gear `.STL`, 9-stepped drum `.STL`, and 4-axis rotary `.NC` G-code. |
-| **03** | **20.5° N Stereographic Astrolabe** | South-pole stereographic projection engine defaulted to **20.5° N (Salipur / Cuttack, Odisha)** with latitude presets ($0^\circ\text{–}60^\circ\text{ N}$), Tropic circles, Horizon arc, Almucantars ($10^\circ$), Azimuth curves, Unequal Planetary Hours, rotatable brass *Rete* star pointers, 1:1 `.SVG`, 2.5D CNC `.NC`, and all 5 astrolabe `.STL` meshes. |
-| **04** | **Exploded Mechanical View** | Interactive Exploded $\rightleftarrows$ Assembled separation slider with leader lines and datum axes for both the **Leibniz Stepped Drum Drivetrain** and the **5-Part 20.5° N Astrolabe Stack**, paired with reference renders. |
-| **05** | **Lost-Wax Foundry Suite** | Real-time tetrahedral mesh volume integration (CuZn35 brass, $8.50\text{ g/cm}^3$ + 15% sprue/riser margin), 65Cu/35Zn crucible furnace charge, editable INR ($\text{₹}$) workshop cost estimator (3D/CNC master vs. hand-carved wax), persistent 4-phase casting checklist, and printable job sheet. |
+| **00** | **Cinematic Overview** | Looping evolution montage, synchronized engineering metrics, pioneer showcase, and direct launch into the central engineering laboratory. |
+| **01** | **Interactive Engineering Validation Lab** | Browser-rendered, draggable 3D mesh previews for the involute gear, five-part astrolabe assembly, and Leibniz stepped drum; shared live CAD controls; mesh/export metrics; and an 11-point STL/SVG/NC structure audit. Responsive desktop/mobile workspace. Audit results validate file structure and selected code markers—not machining safety, dimensional accuracy, material strength, or collision clearance. |
+| **02** | **Historical Timeline & Simulators** | **Ancient Indian:** Pingala *Laghu–Guru* binary converter, *Meru Prastara* explorer, and Vedic *Urdhva-Tiryagbhyam* crosswise multiplication visualizer.<br>**Mechanical Era:** Soroban Abacus, Blaise Pascal's 1642 *Pascaline* (sautoir carry logic), Gottfried Wilhelm Leibniz's 1673 *Stepped Reckoner* (0–9 tooth engagement), and Thomas de Colmar's 1820 *Arithmometer*.<br>**Electromechanical Bridge:** Live Electromechanical Relay vs. Solid-State Relay (SSR) comparison.<br>**Digital Era:** 1967 Jack Kilby Texas Instruments handheld IC calculator with live BCD binary and 7-segment LED logic gates. |
+| **03** | **Involute Gear CAD** | Parametric designer for Module ($m$: 1–10 mm), Teeth ($Z$: 8–40), Face Thickness (4–20 mm), Pressure Angle ($14.5^\circ$ / $20^\circ$), and Leibniz drum length with real-time meshing animation, coordinate probe, `+2%` brass shrinkage allowance, 1:1 `.SVG`, gear `.STL`, 9-stepped drum `.STL`, and 4-axis rotary `.NC` G-code. |
+| **04** | **20.5° N Stereographic Astrolabe** | South-pole stereographic projection engine defaulted to **20.5° N (Salipur / Cuttack, Odisha)** with latitude presets ($0^\circ\text{–}60^\circ\text{ N}$), Tropic circles, Horizon arc, Almucantars ($10^\circ$), Azimuth curves, Unequal Planetary Hours, rotatable brass *Rete* star pointers, 1:1 `.SVG`, 2.5D CNC `.NC`, and all 5 astrolabe `.STL` meshes. |
+| **05** | **Exploded Mechanical View** | Interactive Exploded $\rightleftarrows$ Assembled separation slider with leader lines and datum axes for both the **Leibniz Stepped Drum Drivetrain** and the **5-Part 20.5° N Astrolabe Stack**, paired with reference renders. |
+| **06** | **Lost-Wax Foundry Suite** | Real-time tetrahedral mesh volume integration (CuZn35 brass, $8.50\text{ g/cm}^3$ + 15% sprue/riser margin), 65Cu/35Zn crucible furnace charge, editable INR ($\text{₹}$) workshop cost estimator (3D/CNC master vs. hand-carved wax), persistent 4-phase casting checklist, and printable job sheet. |
 
 ---
 
@@ -88,7 +89,7 @@ yantra-to-silicon/
 │   ├── .nojekyll               # Disables Jekyll processing on GitHub Pages
 │   └── assets/aistudio/        # Uploaded evolution videos & exploded brass renders
 ├── src/
-│   ├── components/             # Overview, Timeline, Gear CAD, Astrolabe, Assembly, Foundry, ExportDrawer
+│   ├── components/             # Overview, EngineeringLab, Timeline, Gear CAD, Astrolabe, Assembly, Foundry, ExportDrawer
 │   ├── data/                   # Foundry checklist & pioneer historical essays
 │   ├── lib/                    # Pure TS CAD/CAM kernel (STL/SVG/NC), integrity checker & media paths
 │   ├── types/                  # Shared parametric CAD & foundry TypeScript interfaces

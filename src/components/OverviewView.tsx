@@ -147,11 +147,17 @@ export function OverviewView({
           <div className="pt-8 space-y-5">
             <div className="flex flex-wrap items-center gap-4">
               <button
-                onClick={() => onNavigate('gear-cad')}
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-canvas bg-brass hover:bg-brass-soft rounded-md transition-colors whitespace-nowrap shrink-0"
+                onClick={() => onNavigate('engineering-lab')}
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-canvas bg-cyan-vec hover:bg-cyan-vec/80 rounded-md transition-colors whitespace-nowrap shrink-0"
               >
-                Open Gear CAD Studio
+                Open Interactive 3D Lab
                 <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => onNavigate('gear-cad')}
+                className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-ink border border-line-strong hover:border-brass hover:text-brass rounded-md transition-colors whitespace-nowrap shrink-0"
+              >
+                Gear CAD Studio
               </button>
               <button
                 onClick={() => onNavigate('timeline')}

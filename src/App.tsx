@@ -10,6 +10,7 @@ import {
 } from './types/cad';
 import { computeAllPartSummaries } from './lib/cadKernel';
 import { OverviewView } from './components/OverviewView';
+import { EngineeringLabView } from './components/EngineeringLabView';
 import { TimelineView } from './components/TimelineView';
 import { GearCadView } from './components/GearCadView';
 import { AstrolabeView } from './components/AstrolabeView';
@@ -45,6 +46,7 @@ function readChecklist(): string[] {
 }
 
 const NAV_ITEMS: Array<{ id: ActiveTab; label: string }> = [
+  { id: 'engineering-lab', label: '3D Lab' },
   { id: 'timeline', label: 'Timeline' },
   { id: 'gear-cad', label: 'Gear CAD' },
   { id: 'astrolabe', label: 'Astrolabe' },
@@ -207,6 +209,14 @@ export default function App() {
             parts={parts}
             onNavigate={navigate}
             onOpenExport={() => setExportOpen(true)}
+          />
+        )}
+        {activeTab === 'engineering-lab' && (
+          <EngineeringLabView
+            params={params}
+            parts={parts}
+            onChangeParams={handleChangeParams}
+            onNotify={handleNotify}
           />
         )}
         {activeTab === 'timeline' && <TimelineView />}

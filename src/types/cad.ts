@@ -1,5 +1,6 @@
 export type ActiveTab =
   | 'overview'
+  | 'engineering-lab'
   | 'timeline'
   | 'gear-cad'
   | 'astrolabe'
@@ -7,9 +8,7 @@ export type ActiveTab =
   | 'foundry';
 
 export type PressureAngle = 14.5 | 20;
-
 export type ManufacturingMethod = 'cnc-pattern' | 'hand-carved';
-
 export type Vec3 = [number, number, number];
 export type Triangle = [Vec3, Vec3, Vec3];
 
