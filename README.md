@@ -8,7 +8,7 @@
 [![CAD/CAM Exports](https://img.shields.io/badge/Exports-7%20Binary%20STL%20%7C%20SVG%20%7C%20G--Code-d97742)](#export-suite--verified-hardware-manifest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 
-**Yantra to Silicon** bridges 400+ years of precision computation—from ancient Indian binary combinatorics and brass planispheric astrolabes to 17th-century mechanical calculators, electromagnetic relays, and modern integrated circuits—with a live browser-based CAD/CAM drafting studio. Every parameter change updates 2D drafting canvases, watertight 3D `.STL` meshes, CNC `.NC` toolpaths, and lost-wax (*Madhuchhishta*) cast-brass foundry calculations simultaneously.
+**Yantra to Silicon** explores more than two millennia of computational and mechanical heritage—from ancient Indian binary combinatorics and brass planispheric astrolabes to early modern mechanical calculators, electromagnetic relays, and modern integrated circuits—through a live browser-based CAD/CAM drafting studio. The timeline presents distinct historical developments; it does not imply an uninterrupted line of direct technological transmission. Every parameter change updates 2D drafting canvases, watertight 3D `.STL` meshes, CNC `.NC` toolpaths, and lost-wax (*Madhuchhishta*) cast-brass foundry calculations simultaneously.
 
 ---
 
