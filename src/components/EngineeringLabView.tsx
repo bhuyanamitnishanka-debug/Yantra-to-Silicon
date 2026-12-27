@@ -20,6 +20,7 @@ import { IntegrityReport, runCadIntegrityCheck } from '../lib/integrityCheck';
 type ModelKey = 'gear' | 'astrolabe' | 'drum';
 type Layer = { id: string; label: string; triangles: Triangle[]; color: [number, number, number] };
 type ExportKind = 'stl' | 'svg' | 'nc';
+type ExportInspection = { title: string; preview: string; summary: { validLength?: boolean; triangleCount?: number; degenerateFacets?: number; parseError?: boolean; lineCount?: number; details?: string }; download: () => void };
 
 interface EngineeringLabViewProps {
   params: CadParams;
@@ -267,16 +268,12 @@ export function EngineeringLabView({ params, parts, onChangeParams, onNotify }: 
   const [selectedExport, setSelectedExport] = useState('mater');
 
   const layers = useMemo<Layer[]>(() => {
-    if (model === 'gear') return [{ id: 'gear', label: 'Involute gear', triangles: buildInvoluteGearTriangles(params), color: [202, 164, 78] }];
+    if (model === 'gear') return [{ id: 'gear', label: 'Involute gear', triangles: buildInvoluteGearTriangles(params), color: [202, 164, 78] as [number, number, number] }];
     if (model === 'drum') return [{ id: 'drum', label: 'Stepped drum', triangles: buildSteppedDrumTriangles(params), color: [217, 119, 66] }];
     return ASTROLABE_LAYERS
       .filter((layer) => visibleLayers.includes(layer.id))
       .map((layer) => ({ id: layer.id, label: layer.label, triangles: layer.build(params), color: layer.color }));
   }, [model, params, visibleLayers]);
-
-  const allAstrolabeLayers = useMemo<Layer[]>(() => ASTROLABE_LAYERS.map((layer) => ({
-    id: layer.id, label: layer.label, triangles: layer.build(params), color: layer.color,
-  })), [params]);
 
   const gearPart = parts.find((part) => part.id === 'gear');
   const totalTriangles = parts.reduce((sum, part) => sum + part.triangleCount, 0);
@@ -306,7 +303,7 @@ export function EngineeringLabView({ params, parts, onChangeParams, onNotify }: 
     if (!exportTargets.some((item) => item.id === selectedExport)) setSelectedExport(exportTargets[0]?.id ?? '');
   }, [exportTargets, selectedExport]);
 
-  const exportInspection = useMemo(() => {
+  const exportInspection = useMemo<ExportInspection | null>(() => {
     if (exportKind === 'stl') {
       const part = parts.find((item) => item.id === selectedExport) ?? parts[0];
       if (!part) return null;
@@ -325,7 +322,7 @@ export function EngineeringLabView({ params, parts, onChangeParams, onNotify }: 
           'Bounds (mm): ' + (inspected.bounds ? JSON.stringify(inspected.bounds) : 'Unavailable'),
           inspected.sampleText,
         ].join('\n'),
-        download: () => downloadBlob(bytes, part.filename, 'application/octet-stream'),
+        download: () => downloadBlob(bytes.slice().buffer as ArrayBuffer, part.filename, 'application/octet-stream'),
       };
     }
     if (exportKind === 'svg') {
@@ -376,7 +373,7 @@ export function EngineeringLabView({ params, parts, onChangeParams, onNotify }: 
     return { title: filename, summary: { lineCount: lines.length, details }, preview: details, download: () => downloadBlob(source, filename, 'text/plain;charset=utf-8') };
   }, [exportKind, selectedExport, parts, params]);
 
-  const makeValidationPayload = () => ({
+  const makeValidationPayload = (auditSnapshot: IntegrityReport) => ({
     schema: 'yantra-to-silicon.validation-report.v1',
     generatedAt: new Date().toISOString(),
     project: 'Yantra to Silicon — Interactive Engineering Validation Laboratory',
@@ -392,7 +389,7 @@ export function EngineeringLabView({ params, parts, onChangeParams, onNotify }: 
       pressureAngleDeg: params.pressureAngle,
       shrinkageScaleApplied: params.shrinkageEnabled ? 1.02 : 1,
     },
-    audit: report,
+    audit: auditSnapshot,
     manifest: parts.map((part) => ({
       id: part.id, filename: part.filename, triangles: part.triangleCount,
       expectedBinaryStlBytes: 84 + part.triangleCount * 50,
@@ -418,7 +415,9 @@ export function EngineeringLabView({ params, parts, onChangeParams, onNotify }: 
   });
 
   const downloadValidationJson = () => {
-    const payload = makeValidationPayload();
+    const auditSnapshot = report ?? runCadIntegrityCheck(params, parts);
+    if (!report) setReport(auditSnapshot);
+    const payload = makeValidationPayload(auditSnapshot);
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     downloadJsonReport(payload, 'yantra-validation-report-' + stamp + '.json');
     onNotify('Validation report exported', 'JSON parameter snapshot, audit and limitations');
