@@ -49,7 +49,8 @@ export interface PartSummary {
   grossBrassG: number;
   triangleCount: number;
   byteSize: number;
-  buildStl: () => Uint8Array;
+  buildStl: (unit?: 'mm' | 'cm' | 'in' | 'm') => Uint8Array;
+  buildAsciiStl: (unit?: 'mm' | 'cm' | 'in' | 'm', maxFacets?: number) => string;
 }
 
 export interface ToastNotice {

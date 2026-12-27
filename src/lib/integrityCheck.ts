@@ -1,10 +1,12 @@
 import { CadParams, PartSummary } from '../types/cad';
 import {
+  GearSpec,
   generateAstrolabe25DGcode,
   generateAstrolabeSvg,
   generateGearSvg,
   generateLeibniz4AxisGcode,
 } from './cadKernel';
+import { isBinaryStl, readStlHeader } from './stl';
 
 export interface IntegrityCheckItem {
   id: string;
@@ -34,7 +36,27 @@ export function runCadIntegrityCheck(
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const triCount = bytes.byteLength >= 84 ? view.getUint32(80, true) : 0;
     const expectedSize = 84 + triCount * 50;
+    // Watertight: every edge is used once in each direction
+    const edges = new Map<string, number>();
+    for (let t = 0; t < triCount && bytes.byteLength === expectedSize; t++) {
+      const v = [0, 1, 2].map((n) => {
+        const o = 96 + t * 50 + n * 12;
+        return [0, 4, 8].map((d) => view.getFloat32(o + d, true) + 0).join();
+      });
+      for (let n = 0; n < 3; n++) {
+        const key = `${v[n]}>${v[(n + 1) % 3]}`;
+        edges.set(key, (edges.get(key) ?? 0) + 1);
+      }
+    }
+    const closed =
+      triCount > 0 &&
+      [...edges].every(
+        ([key, c]) =>
+          c === 1 && edges.get(key.split('>').reverse().join('>')) === 1
+      );
+
     const ok =
+      closed &&
       triCount > 0 &&
       bytes.byteLength === expectedSize &&
       Number.isFinite(part.volumeCm3) &&
@@ -47,7 +69,9 @@ export function runCadIntegrityCheck(
       passed: ok,
       detail: ok
         ? `${triCount.toLocaleString()} tris · ${bytes.byteLength.toLocaleString()} bytes · ${part.volumeCm3.toFixed(2)} cm³`
-        : `Header/size mismatch (${bytes.byteLength} vs ${expectedSize})`,
+        : closed
+          ? `Header/size mismatch (${bytes.byteLength} vs ${expectedSize})`
+          : 'Mesh is not watertight',
     });
   }
 
@@ -127,6 +151,219 @@ export function runCadIntegrityCheck(
     totalCount: items.length,
     items,
   };
+}
+
+export interface ValidationReportPayload {
+  schemaVersion: string;
+  generatedAtIso: string;
+  project: string;
+  parameters: CadParams;
+  summary: {
+    allPassed: boolean;
+    passedCount: number;
+    totalCount: number;
+    totalTriangles: number;
+    totalBytes: number;
+    totalVolumeCm3: number;
+    totalNetBrassG: number;
+    totalGrossBrassG: number;
+  };
+  gearEngineering: {
+    nominal: GearSpec;
+    activePattern: GearSpec;
+  };
+  parts: Array<{
+    partNumber: string;
+    name: string;
+    filename: string;
+    process: string;
+    triangleCount: number;
+    byteSize: number;
+    isBinaryStlValid: boolean;
+    stlHeaderMm: string;
+    volumeCm3: number;
+    netBrassG: number;
+    grossBrassG: number;
+  }>;
+  auditItems: IntegrityCheckItem[];
+  engineeringAssumptions: {
+    internalGeometryUnits: string;
+    exportUnitScalingPolicy: string;
+    alloyAssumption: string;
+    shrinkagePolicy: string;
+    sprueMargin: string;
+    tolerancesAndLimitations: string[];
+  };
+}
+
+export function buildValidationReportPayload(
+  params: CadParams,
+  parts: PartSummary[],
+  report: IntegrityReport,
+  gearNominal: GearSpec,
+  gearActive: GearSpec
+): ValidationReportPayload {
+  const partEntries = parts.map((part) => {
+    const stlBytes = part.buildStl('mm');
+    return {
+      partNumber: part.partNumber,
+      name: part.name,
+      filename: part.filename,
+      process: part.process,
+      triangleCount: part.triangleCount,
+      byteSize: part.byteSize,
+      isBinaryStlValid: isBinaryStl(stlBytes),
+      stlHeaderMm: readStlHeader(stlBytes),
+      volumeCm3: Number(part.volumeCm3.toFixed(4)),
+      netBrassG: Number(part.netBrassG.toFixed(2)),
+      grossBrassG: Number(part.grossBrassG.toFixed(2)),
+    };
+  });
+
+  return {
+    schemaVersion: '2.1.0',
+    generatedAtIso: new Date().toISOString(),
+    project: 'Yantra to Silicon — Parametric CAD/CAM Suite',
+    parameters: { ...params },
+    summary: {
+      allPassed: report.allPassed,
+      passedCount: report.passedCount,
+      totalCount: report.totalCount,
+      totalTriangles: parts.reduce((acc, p) => acc + p.triangleCount, 0),
+      totalBytes: parts.reduce((acc, p) => acc + p.byteSize, 0),
+      totalVolumeCm3: Number(
+        parts.reduce((acc, p) => acc + p.volumeCm3, 0).toFixed(4)
+      ),
+      totalNetBrassG: Number(
+        parts.reduce((acc, p) => acc + p.netBrassG, 0).toFixed(2)
+      ),
+      totalGrossBrassG: Number(
+        parts.reduce((acc, p) => acc + p.grossBrassG, 0).toFixed(2)
+      ),
+    },
+    gearEngineering: {
+      nominal: gearNominal,
+      activePattern: gearActive,
+    },
+    parts: partEntries,
+    auditItems: report.items,
+    engineeringAssumptions: {
+      internalGeometryUnits: 'Millimetres (mm) and grams (g)',
+      exportUnitScalingPolicy:
+        'Unit conversion (mm/cm/in/m) applies solely at STL export time; foundry volume integration and 3D inspection remain in mm.',
+      alloyAssumption: 'CuZn35 cartridge brass at 8.50 g/cm³ nominal density.',
+      shrinkagePolicy: params.shrinkageEnabled
+        ? 'Uniform +2% linear wax-pattern scaling active (1.02×) for Madhuchhishta lost-wax brass casting.'
+        : '1:1 nominal geometry (1.00×) — casting shrinkage allowance disabled.',
+      sprueMargin: '+15% gross pour allowance added above net cavity mass.',
+      tolerancesAndLimitations: [
+        'Digital watertightness verifies directed-edge 2-manifold closure (every directed edge appears once in each direction), exact 84 + 50 × triangles byte length, and positive signed volume.',
+        'Involute undercut threshold uses full-depth standard tooth approximation Z_min = ceil(2 / sin²(α)); 18T at 20° PA, 32T at 14.5° PA. Profile shifting (addendum modification) is not applied.',
+        'CNC .NC G-code files are parametric reference toolpaths (metric G21, absolute G90) and require post-processor verification, work-offset probing, fixturing checks, and dry-run simulation on the target controller before machining.',
+        'Contact ratio is an analytical standard-tooth estimate against a 12T mating pinion without backlash, tip relief, or thermal deflection.',
+        'This automated audit checks mathematical and file-structure integrity only; it does not certify physical shop-floor tolerances or metallurgical quality.',
+      ],
+    },
+  };
+}
+
+export function generateValidationReportJson(
+  params: CadParams,
+  parts: PartSummary[],
+  report: IntegrityReport,
+  gearNominal: GearSpec,
+  gearActive: GearSpec
+): string {
+  return JSON.stringify(
+    buildValidationReportPayload(params, parts, report, gearNominal, gearActive),
+    null,
+    2
+  );
+}
+
+export function generateValidationReportMarkdown(
+  params: CadParams,
+  parts: PartSummary[],
+  report: IntegrityReport,
+  gearNominal: GearSpec,
+  gearActive: GearSpec
+): string {
+  const payload = buildValidationReportPayload(
+    params,
+    parts,
+    report,
+    gearNominal,
+    gearActive
+  );
+
+  const partRows = payload.parts
+    .map(
+      (p) =>
+        `| ${p.partNumber} | ${p.name} | \`${p.filename}\` | ${p.triangleCount.toLocaleString()} | ${p.byteSize.toLocaleString()} | ${p.volumeCm3.toFixed(2)} | ${p.netBrassG.toFixed(1)} | ${p.grossBrassG.toFixed(1)} |`
+    )
+    .join('\n');
+
+  const auditRows = payload.auditItems
+    .map(
+      (i) =>
+        `| ${i.passed ? 'PASS' : 'FAIL'} | ${i.category} | \`${i.label}\` | ${i.detail} |`
+    )
+    .join('\n');
+
+  const limitations = payload.engineeringAssumptions.tolerancesAndLimitations
+    .map((line) => `- ${line}`)
+    .join('\n');
+
+  return `# Yantra to Silicon — Engineering Validation Report (v${payload.schemaVersion})
+
+- **Generated:** \`${payload.generatedAtIso}\`
+- **Overall Integrity Status:** **${payload.summary.allPassed ? 'PASS' : 'CHECK REQUIRED'}** (${payload.summary.passedCount}/${payload.summary.totalCount} checks)
+- **Active Parameters:** φ = ${params.latitude.toFixed(1)}° N · R = ${params.astrolabeRadius} mm · m = ${params.module.toFixed(2)} mm · Z = ${params.teeth}T · α = ${params.pressureAngle}° · t = ${params.gearThickness} mm · L = ${params.drumLength} mm · Shrinkage = ${params.shrinkageEnabled ? '+2% ON (1.02×)' : 'OFF (1.00×)'}
+
+---
+
+## 1. Involute Gear Engineering Summary (mated w/ 12T Pinion)
+
+| Metric | Formula | Nominal (1.00×) | Active Pattern |
+| :--- | :--- | ---: | ---: |
+| Pitch Diameter (D) | m × Z | ${gearNominal.pitchDiameter.toFixed(2)} mm | ${gearActive.pitchDiameter.toFixed(2)} mm |
+| Addendum / Outer Dia (Da) | D + 2m | ${gearNominal.addendumDiameter.toFixed(2)} mm | ${gearActive.addendumDiameter.toFixed(2)} mm |
+| Dedendum / Root Dia (Df) | D − 2.5m | ${gearNominal.dedendumDiameter.toFixed(2)} mm | ${gearActive.dedendumDiameter.toFixed(2)} mm |
+| Base Circle Dia (Db) | D × cos(α) | ${gearNominal.baseDiameter.toFixed(2)} mm | ${gearActive.baseDiameter.toFixed(2)} mm |
+| Center Distance (C) | m(Z₁ + Z₂) / 2 | ${gearNominal.centerDistanceWithMate.toFixed(2)} mm | ${gearActive.centerDistanceWithMate.toFixed(2)} mm |
+| Approx. Contact Ratio (ε) | Line of action / pb | ${gearNominal.contactRatioApprox.toFixed(2)} | ${gearActive.contactRatioApprox.toFixed(2)} |
+| Min Teeth (no undercut) | ceil(2 / sin² α) | ${gearNominal.minTeethNoUndercut}T | ${gearActive.minTeethNoUndercut}T |
+| Undercut Risk | Z < Z_min | ${gearNominal.isUndercut ? 'YES (Undercut Risk)' : 'No'} | ${gearActive.isUndercut ? 'YES (Undercut Risk)' : 'No'} |
+
+---
+
+## 2. 7-Part Binary STL & Brass Foundry Bill of Materials
+
+| # | Component | Filename | Triangles | Bytes (mm STL) | Vol (cm³) | Net Brass (g) | Gross +15% (g) |
+| :-: | :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+${partRows}
+| **Total** | **Complete 7-Part Charge** | — | **${payload.summary.totalTriangles.toLocaleString()}** | **${payload.summary.totalBytes.toLocaleString()}** | **${payload.summary.totalVolumeCm3.toFixed(2)}** | **${payload.summary.totalNetBrassG.toFixed(1)}** | **${payload.summary.totalGrossBrassG.toFixed(1)}** |
+
+---
+
+## 3. Automated 11-Point Integrity Audit
+
+| Result | Category | Artifact | Detail |
+| :-: | :-: | :--- | :--- |
+${auditRows}
+
+---
+
+## 4. Assumptions, Units, Tolerances & Limitations
+
+- **Internal Geometry Units:** ${payload.engineeringAssumptions.internalGeometryUnits}
+- **Export Unit Conversion:** ${payload.engineeringAssumptions.exportUnitScalingPolicy}
+- **Alloy Assumption:** ${payload.engineeringAssumptions.alloyAssumption}
+- **Shrinkage Policy:** ${payload.engineeringAssumptions.shrinkagePolicy}
+- **Sprue Allowance:** ${payload.engineeringAssumptions.sprueMargin}
+
+${limitations}
+`;
 }
 
 export function generateBuildCadWorkflowYml(): string {

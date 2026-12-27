@@ -34,6 +34,9 @@ jobs:
       - name: Type-check application
         run: npm run lint
 
+      - name: Verify watertight STL meshes and CAD/CAM kernel
+        run: npm test
+
       - name: Build production bundle for GitHub Pages
         env:
           NODE_ENV: production

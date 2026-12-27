@@ -6,6 +6,7 @@ import {
   SPRUE_ALLOWANCE_FACTOR,
   Triangle,
 } from '../types/cad';
+import { ExportUnit, writeAsciiStl, writeBinaryStl } from './stl';
 
 const DEG = Math.PI / 180;
 const OBLIQUITY_DEG = 23.44;
@@ -58,53 +59,12 @@ export function computeMeshVolumeMm3(triangles: Triangle[]): number {
   return Math.abs(vol6) / 6;
 }
 
-export function encodeBinaryStl(label: string, triangles: Triangle[]): Uint8Array {
-  const byteLength = 84 + triangles.length * 50;
-  const buffer = new ArrayBuffer(byteLength);
-  const view = new DataView(buffer);
-  const bytes = new Uint8Array(buffer);
-
-  const encoder = new TextEncoder();
-  const header = encoder.encode(label.slice(0, 79));
-  bytes.set(header, 0);
-  view.setUint32(80, triangles.length, true);
-
-  let offset = 84;
-  for (let i = 0; i < triangles.length; i++) {
-    const [v1, v2, v3] = triangles[i];
-    const ux = v2[0] - v1[0];
-    const uy = v2[1] - v1[1];
-    const uz = v2[2] - v1[2];
-    const vx = v3[0] - v1[0];
-    const vy = v3[1] - v1[1];
-    const vz = v3[2] - v1[2];
-
-    let nx = uy * vz - uz * vy;
-    let ny = uz * vx - ux * vz;
-    let nz = ux * vy - uy * vx;
-    const norm = Math.hypot(nx, ny, nz) || 1;
-    nx /= norm;
-    ny /= norm;
-    nz /= norm;
-
-    view.setFloat32(offset, nx, true);
-    view.setFloat32(offset + 4, ny, true);
-    view.setFloat32(offset + 8, nz, true);
-    offset += 12;
-
-    const verts = [v1, v2, v3];
-    for (let k = 0; k < 3; k++) {
-      view.setFloat32(offset, verts[k][0], true);
-      view.setFloat32(offset + 4, verts[k][1], true);
-      view.setFloat32(offset + 8, verts[k][2], true);
-      offset += 12;
-    }
-
-    view.setUint16(offset, 0, true);
-    offset += 2;
-  }
-
-  return bytes;
+export function encodeBinaryStl(
+  label: string,
+  triangles: Triangle[],
+  unit: ExportUnit = 'mm'
+): Uint8Array {
+  return writeBinaryStl(label, triangles, unit);
 }
 
 export function downloadBlob(
@@ -126,6 +86,61 @@ export function downloadBlob(
 // ==============================================================================
 // 3D PRIMITIVE BUILDERS
 // ==============================================================================
+
+// Overlapping primitives are fused into one solid with the Manifold library.
+// The app (main.tsx) loads it and passes it in before first render.
+let solids: any;
+export function setSolidKernel(wasm: any): void {
+  solids = wasm;
+}
+const shellEnds = new WeakMap<Triangle[], number[]>();
+function markShell(tris: Triangle[]): void {
+  shellEnds.set(tris, [...(shellEnds.get(tris) ?? []), tris.length]);
+}
+function unionShells(tris: Triangle[]): Triangle[] {
+  if (!solids) return tris;
+  let from = 0;
+  const shells = (shellEnds.get(tris) ?? []).map((to) => {
+    const ids = new Map<string, number>();
+    const verts: number[] = [];
+    const faces: number[] = [];
+    for (const t of tris.slice(from, to)) {
+      for (const v of t) {
+        const key = v.map((n) => Math.round(n * 1e4)).join();
+        let id = ids.get(key);
+        if (id === undefined) {
+          id = ids.size;
+          ids.set(key, id);
+          verts.push(v[0], v[1], v[2]);
+        }
+        faces.push(id);
+      }
+    }
+    from = to;
+    const mesh = new solids.Mesh({
+      numProp: 3,
+      vertProperties: new Float32Array(verts),
+      triVerts: new Uint32Array(faces),
+    });
+    return new solids.Manifold(mesh);
+  });
+  // simplify() removes slivers left where faces were flush
+  const unioned = solids.Manifold.union(shells);
+  const simplified = unioned.simplify(0.001);
+  const out = simplified.getMesh();
+  for (const s of shells) s.delete?.();
+  unioned.delete?.();
+  simplified.delete?.();
+  const point = (i: number): [number, number, number] => {
+    const o = out.triVerts[i] * out.numProp;
+    return [out.vertProperties[o], out.vertProperties[o + 1], out.vertProperties[o + 2]];
+  };
+  return Array.from({ length: out.triVerts.length / 3 }, (_, f): Triangle => [
+    point(3 * f),
+    point(3 * f + 1),
+    point(3 * f + 2),
+  ]);
+}
 
 function addBox(
   tris: Triangle[],
@@ -204,6 +219,7 @@ function addBox(
       [x1, y1, z1],
     ]
   );
+  markShell(tris);
 }
 
 function addAnnularRing(
@@ -317,6 +333,7 @@ function addAnnularRing(
       ]
     );
   }
+  markShell(tris);
 }
 
 function addWedgePointer(
@@ -377,6 +394,7 @@ function addWedgePointer(
       [tx, ty, z1],
     ]
   );
+  markShell(tris);
 }
 
 // ==============================================================================
@@ -409,6 +427,8 @@ export interface GearSpec {
   toothThickness: number;
   centerDistanceWithMate: number;
   contactRatioApprox: number;
+  minTeethNoUndercut: number;
+  isUndercut: boolean;
 }
 
 export function computeGearSpec(
@@ -440,6 +460,8 @@ export function computeGearSpec(
   const contactRatio =
     (lengthOfApproach + lengthOfRecess - centerDist * Math.sin(alpha)) /
     (circularPitch * Math.cos(alpha));
+  const sinA = Math.sin(alpha);
+  const minTeethNoUndercut = Math.ceil(2 / (sinA * sinA));
 
   return {
     moduleNominal: moduleVal,
@@ -460,6 +482,8 @@ export function computeGearSpec(
     toothThickness: circularPitch / 2,
     centerDistanceWithMate: centerDist,
     contactRatioApprox: Math.max(0, contactRatio),
+    minTeethNoUndercut,
+    isUndercut: teeth < minTeethNoUndercut,
   };
 }
 
@@ -540,11 +564,27 @@ function extrudeProfileWithBore(
   z0: number,
   z1: number
 ): void {
-  const n = profile.length;
+  // Zero-area triangles came from repeated profile points and from radial
+  // tooth flanks (two points at one angle). Merge the former, and tilt the
+  // latter by 0.0001 rad (a few microns).
+  const outline = profile.filter((p, i) => {
+    const q = profile[(i + 1) % profile.length];
+    return Math.hypot(p.x - q.x, p.y - q.y) > 1e-6;
+  });
+  let prev = -Infinity;
+  const pts = outline.map((p) => {
+    let a = Math.atan2(p.y, p.x);
+    if (prev > -Infinity) a += 2 * Math.PI * Math.round((prev - a) / (2 * Math.PI));
+    const next = Math.max(a, prev + 1e-4);
+    prev = next;
+    const r = Math.hypot(p.x, p.y);
+    return { x: r * Math.cos(next), y: r * Math.sin(next) };
+  });
+  const n = pts.length;
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
-    const p1 = profile[i];
-    const p2 = profile[j];
+    const p1 = pts[i];
+    const p2 = pts[j];
     const a1 = Math.atan2(p1.y, p1.x);
     const a2 = Math.atan2(p2.y, p2.x);
     const bx1 = boreR * Math.cos(a1);
@@ -635,54 +675,77 @@ export function buildSteppedDrumTriangles(params: CadParams): Triangle[] {
   const halfTooth = Math.PI / (2 * slots) + (Math.tan(alpha) - alpha);
   const steps = 5;
 
-  const sliceProfile = (activeCount: number): Point2D[] => {
-    const pts: Point2D[] = [];
-    for (let i = 0; i < slots; i++) {
-      const ca = (2 * Math.PI * i) / slots;
-      const s0 = ca - Math.PI / slots;
-      const s1 = ca + Math.PI / slots;
-      if (i < activeCount) {
-        const t0 = ca - halfTooth;
-        const t1 = ca + halfTooth;
-        pts.push({ x: rootR * Math.cos(s0), y: rootR * Math.sin(s0) });
-        pts.push({ x: rootR * Math.cos(t0), y: rootR * Math.sin(t0) });
-        for (let s = 0; s <= steps; s++) {
-          const p = involutePoint(baseR, (tMax * s) / steps);
-          const r = Math.hypot(p.x, p.y);
-          const th = Math.atan2(p.y, p.x) + t0;
-          pts.push({ x: r * Math.cos(th), y: r * Math.sin(th) });
-        }
-        for (let s = steps; s >= 0; s--) {
-          const p = involutePoint(baseR, (tMax * s) / steps);
-          const r = Math.hypot(p.x, p.y);
-          const th = -Math.atan2(p.y, p.x) + t1;
-          pts.push({ x: r * Math.cos(th), y: r * Math.sin(th) });
-        }
-        pts.push({ x: rootR * Math.cos(t1), y: rootR * Math.sin(t1) });
-        pts.push({ x: rootR * Math.cos(s1), y: rootR * Math.sin(s1) });
-      } else {
-        const segs = 2 * steps + 4;
-        for (let k = 0; k < segs; k++) {
-          const ang = s0 + ((s1 - s0) * k) / segs;
-          pts.push({ x: rootR * Math.cos(ang), y: rootR * Math.sin(ang) });
-        }
-      }
+  // One closed solid: a bored root cylinder with tooth i fused to it from
+  // z = 0 up to (9 - i) steps. Walls are split at every step so edges meet.
+  const sh = drumLength / steppedTeeth;
+  const polar = (r: number, a: number): Point2D => ({
+    x: r * Math.cos(a),
+    y: r * Math.sin(a),
+  });
+  const tris: Triangle[] = [];
+  // Skip triangles with a repeated corner (flank starting on the root circle).
+  const tri = (a: Point2D, za: number, b: Point2D, zb: number, c: Point2D, zc: number) => {
+    const same = (p: Point2D, zp: number, q: Point2D, zq: number) =>
+      Math.hypot(p.x - q.x, p.y - q.y, zp - zq) < 1e-6;
+    if (same(a, za, b, zb) || same(b, zb, c, zc) || same(c, zc, a, za)) return;
+    tris.push([[a.x, a.y, za], [b.x, b.y, zb], [c.x, c.y, zc]]);
+  };
+  const flat = (a: Point2D, b: Point2D, c: Point2D, z: number, up: boolean) =>
+    up ? tri(a, z, b, z, c, z) : tri(a, z, c, z, b, z);
+  const wall = (p: Point2D, q: Point2D, from: number, to: number) => {
+    for (let l = from; l < to; l++) {
+      tri(p, l * sh, q, l * sh, q, (l + 1) * sh);
+      tri(p, l * sh, q, (l + 1) * sh, p, (l + 1) * sh);
     }
-    return pts;
   };
 
-  const tris: Triangle[] = [];
-  const sh = drumLength / steppedTeeth;
-  for (let idx = 0; idx < steppedTeeth; idx++) {
-    const z0 = idx * sh;
-    const z1 = (idx + 1) * sh;
-    extrudeProfileWithBore(
-      tris,
-      sliceProfile(steppedTeeth - idx),
-      boreR,
-      z0,
-      z1
-    );
+  const core: Point2D[] = [];
+  for (let i = 0; i < slots; i++) {
+    const ca = (2 * Math.PI * i) / slots;
+    const t0 = ca - halfTooth;
+    const t1 = ca + halfTooth;
+    const arc = [0, 1, 2, 3, 4].map((n) => polar(rootR, t0 + ((t1 - t0) * n) / 4));
+    core.push(polar(rootR, ca - Math.PI / slots), ...arc);
+
+    const height = Math.max(0, steppedTeeth - i);
+    for (let n = 0; n < 4; n++) wall(arc[n], arc[n + 1], height, steppedTeeth);
+    wall(arc[4], polar(rootR, ca + Math.PI / slots), 0, steppedTeeth);
+    wall(polar(rootR, ca - Math.PI / slots), arc[0], 0, steppedTeeth);
+    if (height === 0) continue;
+
+    const flank = (start: number, dir: number) =>
+      Array.from({ length: steps + 1 }, (_, n) => {
+        const p = involutePoint(baseR, (tMax * n) / steps);
+        const r = Math.max(rootR, Math.hypot(p.x, p.y));
+        return polar(r, start + dir * Math.atan2(p.y, p.x));
+      });
+    const left = flank(t0, 1);
+    const right = flank(t1, -1);
+    const outline = [arc[0], ...left, ...[...right].reverse(), arc[4]];
+    for (let n = 0; n < outline.length - 1; n++) wall(outline[n], outline[n + 1], 0, height);
+
+    for (const [z, up] of [[0, false], [height * sh, true]] as const) {
+      flat(arc[0], left[0], arc[1], z, up);
+      flat(arc[1], left[0], arc[2], z, up);
+      flat(arc[2], left[0], right[0], z, up);
+      flat(arc[2], right[0], arc[3], z, up);
+      flat(arc[3], right[0], arc[4], z, up);
+      for (let n = 0; n < steps; n++) {
+        flat(left[n], left[n + 1], right[n + 1], z, up);
+        flat(left[n], right[n + 1], right[n], z, up);
+      }
+    }
+  }
+
+  // End caps and bore wall
+  const bore = core.map((p) => polar(boreR, Math.atan2(p.y, p.x)));
+  for (let i = 0; i < core.length; i++) {
+    const j = (i + 1) % core.length;
+    for (const [z, up] of [[0, false], [drumLength, true]] as const) {
+      flat(bore[i], core[i], core[j], z, up);
+      flat(bore[i], core[j], bore[j], z, up);
+    }
+    wall(bore[j], bore[i], 0, steppedTeeth);
   }
   return tris;
 }
@@ -866,7 +929,7 @@ export function buildAstrolabeMaterTriangles(params: CadParams): Triangle[] {
     78 * DEG,
     102 * DEG
   );
-  return tris;
+  return unionShells(tris);
 }
 
 export function buildAstrolabeTympanTriangles(params: CadParams): Triangle[] {
@@ -892,7 +955,7 @@ export function buildAstrolabeTympanTriangles(params: CadParams): Triangle[] {
   for (const rg of [p.rCan, p.rEq, p.rCap]) {
     addAnnularRing(tris, rg - gW, rg + gW, 0, tH - gD, 0, 0, 96);
   }
-  return tris;
+  return unionShells(tris);
 }
 
 export function buildAstrolabeReteTriangles(params: CadParams): Triangle[] {
@@ -930,7 +993,7 @@ export function buildAstrolabeReteTriangles(params: CadParams): Triangle[] {
       reteH
     );
   }
-  return tris;
+  return unionShells(tris);
 }
 
 export function buildAstrolabeAlidadeTriangles(params: CadParams): Triangle[] {
@@ -951,7 +1014,7 @@ export function buildAstrolabeAlidadeTriangles(params: CadParams): Triangle[] {
   addAnnularRing(tris, p.rBore, ruleW + 2.5 * p.scale, 0, ruleH + 1.0 * p.scale, 0, 0, 48);
   addBox(tris, -vaneDist - vaneT, -ruleW, ruleH, -vaneDist, ruleW, ruleH + vaneH);
   addBox(tris, vaneDist, -ruleW, ruleH, vaneDist + vaneT, ruleW, ruleH + vaneH);
-  return tris;
+  return unionShells(tris);
 }
 
 export function buildAstrolabePinTriangles(params: CadParams): Triangle[] {
@@ -975,7 +1038,7 @@ export function buildAstrolabePinTriangles(params: CadParams): Triangle[] {
     1.5 * p.scale,
     pinLen - 2 * p.scale
   );
-  return tris;
+  return unionShells(tris);
 }
 
 // ==============================================================================
@@ -1096,7 +1159,9 @@ export function computeAllPartSummaries(params: CadParams): PartSummary[] {
       grossBrassG,
       triangleCount: tris.length,
       byteSize: 84 + tris.length * 50,
-      buildStl: () => encodeBinaryStl(def.name, def.build()),
+      buildStl: (unit: ExportUnit = 'mm') => encodeBinaryStl(def.name, tris, unit),
+      buildAsciiStl: (unit: ExportUnit = 'mm', maxFacets?: number) =>
+        writeAsciiStl(def.name, tris, unit, maxFacets),
     };
   });
 }

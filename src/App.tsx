@@ -9,6 +9,12 @@ import {
   ToastNotice,
 } from './types/cad';
 import { computeAllPartSummaries } from './lib/cadKernel';
+import {
+  buildShareableDesignUrl,
+  clampCadParams,
+  decodeCadParamsHash,
+  encodeCadParamsHash,
+} from './lib/urlState';
 import { OverviewView } from './components/OverviewView';
 import { EngineeringLabView } from './components/EngineeringLabView';
 import { TimelineView } from './components/TimelineView';
@@ -58,15 +64,18 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [exportOpen, setExportOpen] = useState(false);
 
-  const [params, setParams] = useState<CadParams>(() =>
-    readStorage(STORAGE_KEYS.params, DEFAULT_CAD_PARAMS)
-  );
+  const [params, setParams] = useState<CadParams>(() => {
+    const stored = readStorage(STORAGE_KEYS.params, DEFAULT_CAD_PARAMS);
+    const fromHash = decodeCadParamsHash(window.location.hash);
+    return clampCadParams(fromHash ? { ...stored, ...fromHash } : stored);
+  });
   const [rates, setRates] = useState<FoundryRates>(() =>
     readStorage(STORAGE_KEYS.rates, DEFAULT_FOUNDRY_RATES)
   );
   const [checkedIds, setCheckedIds] = useState<string[]>(() => readChecklist());
   const [toasts, setToasts] = useState<ToastNotice[]>([]);
   const toastSeq = useRef(0);
+  const skipNextHashWrite = useRef(false);
 
   useEffect(() => {
     try {
@@ -74,7 +83,30 @@ export default function App() {
     } catch {
       // Ignore storage quota errors
     }
+    if (skipNextHashWrite.current) {
+      skipNextHashWrite.current = false;
+      return;
+    }
+    const nextHash = encodeCadParamsHash(params);
+    if (window.location.hash !== nextHash) {
+      try {
+        window.history.replaceState(null, '', nextHash);
+      } catch {
+        // Ignore restricted history contexts
+      }
+    }
   }, [params]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const parsed = decodeCadParamsHash(window.location.hash);
+      if (!parsed) return;
+      skipNextHashWrite.current = true;
+      setParams((prev) => clampCadParams({ ...prev, ...parsed }));
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
 
   useEffect(() => {
     try {
@@ -98,7 +130,7 @@ export default function App() {
   const parts = useMemo(() => computeAllPartSummaries(params), [params]);
 
   const handleChangeParams = useCallback((patch: Partial<CadParams>) => {
-    setParams((prev) => ({ ...prev, ...patch }));
+    setParams((prev) => clampCadParams({ ...prev, ...patch }));
   }, []);
 
   const handleChangeRates = useCallback((patch: Partial<FoundryRates>) => {
@@ -122,6 +154,27 @@ export default function App() {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3400);
   }, []);
+
+  const handleCopyLink = useCallback(async () => {
+    const shareUrl = buildShareableDesignUrl(params);
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = shareUrl;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      handleNotify('Copied Shareable Design Link', encodeCadParamsHash(params));
+    } catch {
+      handleNotify('Shareable Link Ready', encodeCadParamsHash(params));
+    }
+  }, [params, handleNotify]);
 
   const navigate = useCallback((tab: ActiveTab) => {
     setActiveTab(tab);
@@ -226,6 +279,7 @@ export default function App() {
             parts={parts}
             onChangeParams={handleChangeParams}
             onNotify={handleNotify}
+            onCopyLink={handleCopyLink}
           />
         )}
         {activeTab === 'astrolabe' && (
@@ -234,6 +288,7 @@ export default function App() {
             parts={parts}
             onChangeParams={handleChangeParams}
             onNotify={handleNotify}
+            onCopyLink={handleCopyLink}
           />
         )}
         {activeTab === 'assembly' && <AssemblyView params={params} />}
@@ -272,6 +327,7 @@ export default function App() {
         parts={parts}
         onClose={() => setExportOpen(false)}
         onNotify={handleNotify}
+        onCopyLink={handleCopyLink}
       />
 
       {/* Export Confirmation Toasts */}

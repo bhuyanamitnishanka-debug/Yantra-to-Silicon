@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Code2, Download, Pause, Play } from 'lucide-react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Box, Code2, Download, Link2, Pause, Play } from 'lucide-react';
 import { CadParams, PartSummary } from '../types/cad';
 import {
   computeAstrolabeProjection,
@@ -7,13 +7,17 @@ import {
   generateAstrolabe25DGcode,
   generateAstrolabeSvg,
 } from '../lib/cadKernel';
+import { ExportUnit, UNIT_LABELS, withUnitSuffix } from '../lib/stl';
 import { MEDIA_ASSETS } from '../lib/media';
+
+const StlViewer = lazy(() => import('./StlViewer'));
 
 interface AstrolabeViewProps {
   params: CadParams;
   parts: PartSummary[];
   onChangeParams: (patch: Partial<CadParams>) => void;
   onNotify: (title: string, detail: string) => void;
+  onCopyLink: () => void;
 }
 
 const STAR_POINTERS = [
@@ -39,9 +43,13 @@ export function AstrolabeView({
   parts,
   onChangeParams,
   onNotify,
+  onCopyLink,
 }: AstrolabeViewProps) {
   const [rotating, setRotating] = useState(false);
   const [showGcode, setShowGcode] = useState(false);
+  const [viewMode, setViewMode] = useState<'2d' | '3d'>('2d');
+  const [selectedPartId, setSelectedPartId] = useState<string>('mater');
+  const [exportUnit, setExportUnit] = useState<ExportUnit>('mm');
   const [layers, setLayers] = useState({
     horizon: true,
     almucantars: true,
@@ -89,6 +97,20 @@ export function AstrolabeView({
     [parts]
   );
 
+  const selectedAstrolabePart = useMemo(
+    () =>
+      astrolabeParts.find((p) => p.id === selectedPartId) ?? astrolabeParts[0],
+    [astrolabeParts, selectedPartId]
+  );
+
+  const selectedAstrolabeStl = useMemo(
+    () =>
+      viewMode === '3d' && selectedAstrolabePart
+        ? selectedAstrolabePart.buildStl('mm')
+        : null,
+    [viewMode, selectedAstrolabePart]
+  );
+
   const gcodePreview = useMemo(
     () => (showGcode ? generateAstrolabe25DGcode(params) : ''),
     [showGcode, params]
@@ -133,6 +155,30 @@ export function AstrolabeView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            onClick={onCopyLink}
+            title="Copy shareable design URL"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-mono rounded-md border border-line text-ink-muted hover:text-ink hover:border-brass whitespace-nowrap"
+          >
+            <Link2 className="w-3.5 h-3.5" />
+            Copy Link
+          </button>
+          <label className="sr-only" htmlFor="astrolabe-export-unit">
+            STL export unit
+          </label>
+          <select
+            id="astrolabe-export-unit"
+            value={exportUnit}
+            onChange={(e) => setExportUnit(e.target.value as ExportUnit)}
+            title="Unit scale applied only on STL download (viewer & mass stay in mm)"
+            className="px-2.5 py-2 text-xs font-mono rounded-md bg-canvas border border-line text-ink hover:border-cyan-vec focus:outline-none focus:border-cyan-vec"
+          >
+            {(['mm', 'cm', 'in', 'm'] as ExportUnit[]).map((u) => (
+              <option key={u} value={u}>
+                STL: {u} ({UNIT_LABELS[u].split(' ')[0]})
+              </option>
+            ))}
+          </select>
           <button
             onClick={handleDownloadSvg}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md bg-brass text-canvas hover:bg-brass-soft whitespace-nowrap"
@@ -331,18 +377,83 @@ export function AstrolabeView({
 
         {/* Live Stereographic Projection Canvas */}
         <section className="lg:col-span-8 flex flex-col rounded-lg border border-line blueprint-grid-fine overflow-hidden">
-          <div className="px-4 py-3 border-b border-line bg-surface/90 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-ink-muted tabular-nums">
-            <span>
-              Planispheric Tympan · North Celestial Pole Origin
-            </span>
+          <div className="px-4 py-3 border-b border-line bg-surface flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-ink-muted tabular-nums">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="inline-flex rounded border border-line bg-canvas p-0.5">
+                <button
+                  onClick={() => setViewMode('2d')}
+                  className={`px-2.5 py-1 rounded-[3px] transition-colors ${
+                    viewMode === '2d'
+                      ? 'bg-brass text-canvas font-semibold'
+                      : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  2D Stereographic
+                </button>
+                <button
+                  onClick={() => setViewMode('3d')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] transition-colors ${
+                    viewMode === '3d'
+                      ? 'bg-cyan-vec text-canvas font-semibold'
+                      : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  <Box className="w-3 h-3" />
+                  3D Mesh
+                </button>
+              </div>
+              {viewMode === '2d' && (
+                <span className="hidden sm:inline">
+                  Planispheric Tympan · North Celestial Pole
+                </span>
+              )}
+            </div>
             <span className="text-cyan-vec">
               φ = {params.latitude.toFixed(1)}° N · Rete {Math.round(params.reteAngle)}°
             </span>
           </div>
 
-          <div className="flex-1 flex items-center justify-center p-4 min-h-[420px] sm:min-h-[520px]">
-            <svg
-              viewBox={viewBox}
+          {viewMode === '3d' && (
+            <div className="px-4 py-2 bg-canvas border-b border-line flex flex-wrap items-center gap-1.5">
+              {astrolabeParts.map((part) => {
+                const active = selectedAstrolabePart?.id === part.id;
+                return (
+                  <button
+                    key={part.id}
+                    onClick={() => setSelectedPartId(part.id)}
+                    className={`px-2.5 py-1 rounded text-[11px] font-mono border transition-colors ${
+                      active
+                        ? 'border-brass bg-brass/15 text-brass font-medium'
+                        : 'border-line text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    {part.partNumber} {part.shortName}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {viewMode === '3d' && selectedAstrolabeStl && selectedAstrolabePart ? (
+            <div className="flex-1 flex flex-col">
+              <Suspense
+                fallback={
+                  <div className="w-full h-[500px] flex items-center justify-center bg-[#070c14] text-xs font-mono text-ink-muted">
+                    Loading 3D STL Inspector...
+                  </div>
+                }
+              >
+                <StlViewer
+                  stlBytes={selectedAstrolabeStl}
+                  label={`${selectedAstrolabePart.partNumber}. ${selectedAstrolabePart.shortName}`}
+                  heightClass="h-[460px] sm:h-[520px]"
+                />
+              </Suspense>
+            </div>
+          ) : (
+            <div className="flex-1 flex items-center justify-center p-4 min-h-[420px] sm:min-h-[520px]">
+              <svg
+                viewBox={viewBox}
               className="w-full h-full max-w-[560px] max-h-[560px]"
             >
               <defs>
@@ -554,6 +665,7 @@ export function AstrolabeView({
               />
             </svg>
           </div>
+          )}
         </section>
       </div>
 
@@ -569,36 +681,55 @@ export function AstrolabeView({
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {astrolabeParts.map((part) => (
-            <button
+            <div
               key={part.id}
-              onClick={() => {
-                const stl = part.buildStl();
-                downloadBlob(
-                  stl.buffer as ArrayBuffer,
-                  part.filename,
-                  'application/octet-stream'
-                );
-                onNotify(
-                  `Exported ${part.shortName}`,
-                  `${part.filename} · ${part.netBrassG.toFixed(1)} g brass`
-                );
-              }}
-              className="text-left p-4 rounded-lg bg-surface border border-line hover:border-brass transition-colors flex flex-col justify-between gap-3"
+              className={`text-left p-4 rounded-lg bg-surface border transition-colors flex flex-col justify-between gap-3 ${
+                viewMode === '3d' && selectedAstrolabePart?.id === part.id
+                  ? 'border-brass'
+                  : 'border-line hover:border-brass'
+              }`}
             >
-              <div className="space-y-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedPartId(part.id);
+                  setViewMode('3d');
+                }}
+                className="text-left space-y-1"
+              >
                 <p className="font-mono text-[11px] text-brass">
                   Part {part.partNumber}
                 </p>
                 <p className="text-sm font-semibold text-ink">{part.shortName}</p>
                 <p className="text-[11px] text-ink-dim">{part.process}</p>
-              </div>
+              </button>
               <div className="flex items-center justify-between text-xs font-mono pt-2 border-t border-line tabular-nums">
                 <span className="text-cyan-vec">
                   {part.netBrassG.toFixed(0)} g
                 </span>
-                <Download className="w-3.5 h-3.5 text-ink-muted" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const stl = part.buildStl(exportUnit);
+                    const fname = withUnitSuffix(part.filename, exportUnit);
+                    downloadBlob(
+                      stl.buffer as ArrayBuffer,
+                      fname,
+                      'application/octet-stream'
+                    );
+                    onNotify(
+                      `Exported ${part.shortName} (${exportUnit})`,
+                      `${fname} · ${part.netBrassG.toFixed(1)} g brass`
+                    );
+                  }}
+                  title={`Download ${part.shortName} STL (${exportUnit})`}
+                  className="inline-flex items-center gap-1 text-ink-muted hover:text-brass"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>.{exportUnit}</span>
+                </button>
               </div>
-            </button>
+            </div>
           ))}
         </div>
       </section>
