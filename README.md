@@ -2,7 +2,8 @@
 
 **An Interactive Computational History, Parametric CAD/CAM Drafting & Lost-Wax Foundry Studio**
 
-[![Deploy to GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-Automated%20Deploy-22d3ee?logo=github)](https://github.com/YOUR_USERNAME/YOUR_REPO_NAME/actions/workflows/deploy-pages.yml)
+[![Deploy to GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-Live%20Site-22d3ee?logo=github)](https://bhuyanamitnishanka-debug.github.io/Yantra-to-Silicon/)
+[![Pages Workflow](https://github.com/bhuyanamitnishanka-debug/Yantra-to-Silicon/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/bhuyanamitnishanka-debug/Yantra-to-Silicon/actions/workflows/deploy-pages.yml)
 [![React 19 + TypeScript](https://img.shields.io/badge/Stack-React%2019%20%7C%20TypeScript%20%7C%20Vite-d4af37)](https://vitejs.dev)
 [![CAD/CAM Exports](https://img.shields.io/badge/Exports-7%20Binary%20STL%20%7C%20SVG%20%7C%20G--Code-d97742)](#export-suite--verified-hardware-manifest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
@@ -53,13 +54,11 @@ Additional instant downloads inside the **Export Suite** drawer:
 
 This repository includes an automated GitHub Actions workflow at [`.github/workflows/deploy-pages.yml`](./.github/workflows/deploy-pages.yml) that lints, builds with relative asset paths (`base: './'`), and publishes the static site directly to **GitHub Pages**.
 
-### Enable GitHub Pages in 3 Steps
-1. Push this repository to GitHub on the `main` branch.
-2. Go to **Repository Settings → Pages → Build and deployment**.
-3. Set **Source** to **GitHub Actions**. Every push to `main` (or manual dispatch from the **Actions** tab) automatically deploys the live site to:
-   ```text
-   https://<your-github-username>.github.io/<your-repo-name>/
-   ```
+### Enable GitHub Pages
+1. Make sure only [`.github/workflows/deploy-pages.yml`](./.github/workflows/deploy-pages.yml) is present for Pages (delete any duplicate `static.yml` workflow created by GitHub's Static HTML starter template, since this is a Vite/React app that must be built to `./dist`).
+2. Go to **Repository Settings → Pages → Build and deployment** and set **Source** to **GitHub Actions**.
+3. Every push to `main` automatically deploys to:
+   - **Live URL:** https://bhuyanamitnishanka-debug.github.io/Yantra-to-Silicon/
 
 ---
 
