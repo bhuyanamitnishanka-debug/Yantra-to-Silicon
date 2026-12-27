@@ -269,7 +269,7 @@ export function EngineeringLabView({ params, parts, onChangeParams, onNotify }: 
 
   const layers = useMemo<Layer[]>(() => {
     if (model === 'gear') return [{ id: 'gear', label: 'Involute gear', triangles: buildInvoluteGearTriangles(params), color: [202, 164, 78] as [number, number, number] }];
-    if (model === 'drum') return [{ id: 'drum', label: 'Stepped drum', triangles: buildSteppedDrumTriangles(params), color: [217, 119, 66] }];
+    if (model === 'drum') return [{ id: 'drum', label: 'Stepped drum', triangles: buildSteppedDrumTriangles(params), color: [217, 119, 66] as [number, number, number] }];
     return ASTROLABE_LAYERS
       .filter((layer) => visibleLayers.includes(layer.id))
       .map((layer) => ({ id: layer.id, label: layer.label, triangles: layer.build(params), color: layer.color }));
