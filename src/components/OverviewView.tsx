@@ -111,6 +111,20 @@ export function OverviewView({
 
   return (
     <div className="space-y-16 pb-20">
+      {/* Engineering workspace status ribbon */}
+      <div
+        aria-label="Studio capabilities"
+        className="flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-line/80 bg-surface/45 px-4 py-3 text-[10px] font-mono uppercase tracking-[0.14em] text-ink-dim"
+      >
+        <span className="inline-flex items-center gap-2 text-cyan-vec">
+          <span className="h-1.5 w-1.5 rounded-full bg-cyan-vec" />
+          Browser-based workbench
+        </span>
+        <span>Parametric CAD / CAM</span>
+        <span>Local file generation</span>
+        <span>Odisha reference · {params.latitude.toFixed(1)}° N</span>
+      </div>
+
       {/* Asymmetric Hero Split */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch pt-4">
         <div className="lg:col-span-5 flex flex-col justify-between py-2">
@@ -171,7 +185,7 @@ export function OverviewView({
                 Palm Leaf · Cast Brass · Relay · Wafer
               </p>
               <p className="text-sm text-ink/90">
-                400 years of precision calculation rendered in sequence.
+                More than two millennia of computational heritage, shown across distinct historical eras.
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
