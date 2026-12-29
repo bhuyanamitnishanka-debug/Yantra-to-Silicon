@@ -17,7 +17,7 @@
 | # | Module | Key Capabilities |
 | :-: | :--- | :--- |
 | **00** | **Cinematic Overview** | Looping evolution montage, synchronized engineering metrics, pioneer showcase, and direct launch into the central engineering laboratory. |
-| **01** | **Interactive Engineering Validation Lab** | Browser-rendered, draggable 3D mesh previews for the involute gear, five-part astrolabe assembly, and Leibniz stepped drum; shared live CAD controls; mesh/export metrics; and an 11-point STL/SVG/NC structure audit. Responsive desktop/mobile workspace. Audit results validate file structure and selected code markers—not machining safety, dimensional accuracy, material strength, or collision clearance. |
+| **01** | **Interactive Engineering Validation Lab** | Browser-rendered 3D mesh inspection with rotate/zoom/pan/reset and five-part astrolabe isolation; kernel-linked gear geometry calculator; downloadable JSON / print-to-PDF validation report; actual binary STL facet/bounds inspection, SVG XML parsing, and NC source review; explicit units, assumptions, tolerances and reproducibility notes. The 11-point audit remains a software structure/code-marker check—not certification. |
 | **02** | **Historical Timeline & Simulators** | **Ancient Indian:** Pingala *Laghu–Guru* binary converter, *Meru Prastara* explorer, and Vedic *Urdhva-Tiryagbhyam* crosswise multiplication visualizer.<br>**Mechanical Era:** Soroban Abacus, Blaise Pascal's 1642 *Pascaline* (sautoir carry logic), Gottfried Wilhelm Leibniz's 1673 *Stepped Reckoner* (0–9 tooth engagement), and Thomas de Colmar's 1820 *Arithmometer*.<br>**Electromechanical Bridge:** Live Electromechanical Relay vs. Solid-State Relay (SSR) comparison.<br>**Digital Era:** 1967 Jack Kilby Texas Instruments handheld IC calculator with live BCD binary and 7-segment LED logic gates. |
 | **03** | **Involute Gear CAD** | Parametric designer for Module ($m$: 1–10 mm), Teeth ($Z$: 8–40), Face Thickness (4–20 mm), Pressure Angle ($14.5^\circ$ / $20^\circ$), and Leibniz drum length with real-time meshing animation, coordinate probe, `+2%` brass shrinkage allowance, 1:1 `.SVG`, gear `.STL`, 9-stepped drum `.STL`, and 4-axis rotary `.NC` G-code. |
 | **04** | **20.5° N Stereographic Astrolabe** | South-pole stereographic projection engine defaulted to **20.5° N (Salipur / Cuttack, Odisha)** with latitude presets ($0^\circ\text{–}60^\circ\text{ N}$), Tropic circles, Horizon arc, Almucantars ($10^\circ$), Azimuth curves, Unequal Planetary Hours, rotatable brass *Rete* star pointers, 1:1 `.SVG`, 2.5D CNC `.NC`, and all 5 astrolabe `.STL` meshes. |
@@ -26,7 +26,7 @@
 
 ---
 
-## Export Suite & Verified Hardware Manifest
+## Engineering Methods & Verification Scope\n\nThe lab documents its geometry units, gear formula assumptions, shrinkage and brass-density assumptions, export inspection method, tolerance limitations, reproducibility fields, and validation boundaries in [Engineering Methods & Verification Scope](./docs/ENGINEERING_METHODS.md). Validation reports are software-generated records, not certified engineering approvals.\n\n## Export Suite & Verified Hardware Manifest
 
 All CAD/CAM files are generated natively in the browser with zero server round-trips and audited on demand via the built-in **11-Point CAD/CAM Integrity Check** (verifying exact `84 + 50 × triangles` binary STL byte size, W3C SVG XML namespace, and CNC `G21`/`G90`/`M3`/`M5`/`M30`/`A0.000`–`A330.000` syntax).
 
